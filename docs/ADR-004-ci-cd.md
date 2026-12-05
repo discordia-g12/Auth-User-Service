@@ -1,6 +1,6 @@
 # ADR-004: Pipeline de CI/CD
 
-> **Marcado:** según la [guía](https://github.com/discordia-g12/org-docs/blob/main/docs/GUIA-DOCUMENTACION.md)
+> **Marcado:** según la [guía](https://github.com/discordia-g12/discordia-orchestrator/blob/develop/docs/GUIA-DOCUMENTACION.md)
 > no es una decisión de diseño. Se conserva hasta que el equipo resuelva si se borra.
 
 - **Estado:** Aceptado

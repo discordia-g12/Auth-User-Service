@@ -2,7 +2,7 @@
 
 Servicio de usuarios de Discordia: registro de negocio, perfil público, amistades y bloqueos, 2FA, recupero
 de contraseña y suspensión de cuentas. Cómo encaja con el resto:
-[arquitectura del sistema](https://github.com/discordia-g12/org-docs/blob/main/docs/architecture/system_architecture.md).
+[arquitectura del sistema](https://github.com/discordia-g12/discordia-orchestrator/blob/develop/docs/ARQUITECTURA.md).
 
 Registro, login, contraseñas y tokens son de Auth0. El servicio no valida el JWT: confía en los headers de
 identidad que agrega el [Gateway](https://github.com/discordia-g12/Gateway) (Kong)
