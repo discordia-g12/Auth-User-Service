@@ -142,6 +142,48 @@ class PasswordResetThrottledError(AppException):
         )
 
 
+class InvalidCurrentPasswordError(BadRequestError):
+    """The current password sent to change it is wrong. 400 and not 401 (401 makes the clients sign out)."""
+
+    type = f"{PROBLEM_TYPE_BASE}/invalid-current-password"
+
+    def __init__(self, detail: str = "The current password is incorrect."):
+        super().__init__(detail)
+
+
+class PasswordRejectedError(UnprocessableEntityError):
+    """Auth0's password policy refused the new password (too weak, used before, common, contains the user's data)."""
+
+    type = f"{PROBLEM_TYPE_BASE}/password-rejected"
+
+    def __init__(self, detail: str = "The new password does not meet the password policy."):
+        super().__init__(detail)
+
+
+class PasswordChangeNotAvailableError(UnprocessableEntityError):
+    """Accounts that sign in with Google (or another provider) have no Discordia password to change."""
+
+    type = f"{PROBLEM_TYPE_BASE}/password-change-not-available"
+
+    def __init__(self, detail: str = "This account signs in with an external provider and has no password to change."):
+        super().__init__(detail)
+
+
+class PasswordChangeThrottledError(AppException):
+    """Too many password change attempts for this account."""
+
+    status_code = 429
+    title = "Too Many Requests"
+    type = f"{PROBLEM_TYPE_BASE}/password-change-throttled"
+
+    def __init__(self, retry_after_seconds: int):
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__(
+            "Too many password change attempts. Try again later.",
+            headers={"Retry-After": str(retry_after_seconds)},
+        )
+
+
 class IdentityProviderUnavailableError(AppException):
     """The identity provider could not process the request. The cause is logged, never returned."""
 
@@ -215,6 +257,10 @@ __all__ = [
     "FriendRequestAlreadyPendingError",
     "FriendRequestNotFoundError",
     "IdentityProviderUnavailableError",
+    "InvalidCurrentPasswordError",
+    "PasswordChangeNotAvailableError",
+    "PasswordChangeThrottledError",
+    "PasswordRejectedError",
     "NotFoundError",
     "PasswordResetThrottledError",
     "ProfileNotAvailableError",
