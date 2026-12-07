@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     password_reset_max_requests: int = 3
     password_reset_window_seconds: int = 900
 
+    # Cambiar la contraseña desde ajustes: intentos por cuenta (cuentan los fallidos) en la ventana
+    password_change_max_attempts: int = 5
+    password_change_window_seconds: int = 900
+
     # Avatares (S3, ADR-003). Las claves son las del usuario IAM propio del servicio: no se usa el
     # rol ni la metadata de la EC2, así el servicio anda igual en cualquier nodo.
     aws_region: str = "us-east-1"
