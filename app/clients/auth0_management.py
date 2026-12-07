@@ -6,7 +6,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.logger import get_logger
-from app.exceptions import IdentityProviderUnavailableError
+from app.exceptions import IdentityProviderUnavailableError, PasswordRejectedError
 
 logger = get_logger(__name__)
 
@@ -15,7 +15,8 @@ TOKEN_EXPIRY_MARGIN_SECONDS = 60
 
 
 class Auth0ManagementClient:
-    """Blocks and unblocks Auth0 users (PATCH /api/v2/users/{id} with {"blocked": ...}), ADR-002.
+    """Blocks and unblocks Auth0 users (PATCH /api/v2/users/{id} with {"blocked": ...}), ADR-002, and sets the
+    password of a database user (same endpoint with {"password": ...}).
 
     A blocked user cannot log in nor get new tokens (silent auth included). Uses a Machine to Machine
     application (client credentials) with read:users and update:users on the Management API. The token
@@ -92,6 +93,27 @@ class Auth0ManagementClient:
             return
         if response.status_code >= 400:
             logger.error("auth0_block_rejected", status_code=response.status_code, user_id=user_id)
+            raise IdentityProviderUnavailableError()
+
+    async def set_password(self, user_id: str, password: str, connection: str) -> None:
+        token = await self._access_token()
+        url = f"https://{self._domain}/api/v2/users/{quote(user_id, safe='')}"
+        try:
+            async with self._http() as client:
+                response = await client.patch(
+                    url,
+                    json={"password": password, "connection": connection},
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+        except httpx.HTTPError as exc:
+            logger.error("auth0_set_password_unreachable", error_type=type(exc).__name__)
+            raise IdentityProviderUnavailableError() from exc
+
+        if response.status_code == 400:
+            logger.info("auth0_set_password_policy_rejected", user_id=user_id)
+            raise PasswordRejectedError()
+        if response.status_code >= 400:
+            logger.error("auth0_set_password_rejected", status_code=response.status_code, user_id=user_id)
             raise IdentityProviderUnavailableError()
 
 

@@ -84,11 +84,12 @@ contenedores; `.env.example` trae los valores para correr desde el host.
 | `AUTH0_DOMAIN` / `AUTH0_CLIENT_ID` | vacío | Tenant y aplicación de Auth0. Sin ellos el recupero responde `503` |
 | `AUTH0_DB_CONNECTION` | `Username-Password-Authentication` | Conexión de base de datos de Auth0 |
 | `AUTH0_TIMEOUT_SECONDS` | `5.0` | Timeout de las llamadas a Auth0 |
-| `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` | vacío | App *Machine to Machine* (`read:users`, `update:users`) para suspender. Sin ella, `503` |
+| `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` | vacío | App *Machine to Machine* (`read:users`, `update:users`) para suspender y cambiar contraseñas. Sin ella, `503` |
 | `GATEWAY_REDIS_HOST` / `GATEWAY_REDIS_PORT` | `gateway-redis` / `6379` | Redis donde va la lista de suspendidos |
 | `GATEWAY_REDIS_TIMEOUT_SECONDS` | `2.0` | Timeout de ese Redis |
 | `SUSPENSION_DENYLIST_TTL_SECONDS` | `86400` | Tiene que coincidir con la vida del access token en Auth0 |
 | `PASSWORD_RESET_MAX_REQUESTS` / `PASSWORD_RESET_WINDOW_SECONDS` | `3` / `900` | Límite de recuperos por email |
+| `PASSWORD_CHANGE_MAX_ATTEMPTS` / `PASSWORD_CHANGE_WINDOW_SECONDS` | `5` / `900` | Límite de intentos de cambio de contraseña por cuenta (cuentan los fallidos) |
 | `AWS_REGION` | `us-east-1` | Región del bucket |
 | `S3_BUCKET` | vacío | Bucket de avatares. Sin bucket o sin claves, la subida responde `503` |
 | `S3_PUBLIC_BASE_URL` | `https://<bucket>.s3.<region>.amazonaws.com` | Base de las URLs públicas |
@@ -111,7 +112,7 @@ No hay typecheck configurado. Migraciones: `alembic revision --autogenerate -m "
 
 Swagger en `http://localhost:8004/docs` y contrato en `/openapi.json`. Los errores siguen RFC 7807
 (`application/problem+json`); los propios se distinguen por `type`, con base `https://discordia.app/problems/`:
-`email-not-verified`, `password-reset-throttled`, `account-suspended` y `staff-only`.
+`email-not-verified`, `password-reset-throttled`, `invalid-current-password`, `password-rejected`, `password-change-not-available`, `password-change-throttled`, `account-suspended` y `staff-only`.
 
 | Recurso | Qué hace |
 |---|---|
@@ -122,6 +123,7 @@ Swagger en `http://localhost:8004/docs` y contrato en `/openapi.json`. Los error
 | `GET /api/v1/users/{user_id}/profile` | Perfil público y relación con quien consulta |
 | `/api/v1/users/me/friends`, `/friend-requests`, `/blocks` | Amistades, solicitudes y bloqueos |
 | `/api/v1/users/me/2fa/*` | 2FA con TOTP: `status`, `setup`, `activate`, `verify`, `disable`, `recovery-codes`. No interviene en la emisión del token de Auth0: el paso lo piden los clientes |
+| `POST /api/v1/users/me/password` | Cambia la contraseña desde ajustes: verifica la actual con Auth0 (`password-realm`), pone la nueva por la Management API (`update:users`) y responde `204`. Solo cuentas de la base de Auth0 (no Google). Cada intento cuenta para un límite por cuenta. Las contraseñas no se guardan ni se loguean |
 | `POST /api/v1/auth/password-reset` | Público. Pide a Auth0 el email de recupero, con límite por email |
 | `/api/v1/admin/users` | Solo staff: listado, `POST /suspensions`, `DELETE /{user_id}/suspension` y `GET /suspended` |
 | `/internal/users/{id}/canonical`, `/internal/relations` | Para Chat. Sin identidad: Kong no las expone y se limitan por red |
