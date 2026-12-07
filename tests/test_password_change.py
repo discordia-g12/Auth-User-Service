@@ -322,3 +322,85 @@ async def test_set_password_policy_rejection_is_password_rejected_without_leakin
 async def test_set_password_other_errors_are_unavailable(status):
     with pytest.raises(IdentityProviderUnavailableError):
         await _mgmt(MgmtStub(patch_status=status)).set_password("auth0|abc", NEW, "conn")
+
+
+class _FakeDialect:
+    def __init__(self, name: str):
+        self.name = name
+
+
+class _FakeBind:
+    def __init__(self, name: str):
+        self.dialect = _FakeDialect(name)
+
+
+class _RecordingSession:
+    def __init__(self, dialect: str):
+        self._bind = _FakeBind(dialect)
+        self.statements: list[tuple[str, dict | None]] = []
+
+    def get_bind(self):
+        return self._bind
+
+    async def execute(self, statement, params=None):
+        self.statements.append((str(statement), params))
+
+
+async def test_postgres_takes_an_advisory_lock_per_account_before_counting():
+    from app.repositories.password_reset_repository import PasswordResetRepository, advisory_lock_id
+    from app.services.password_change_service import attempts_key
+
+    session = _RecordingSession("postgresql")
+    key = attempts_key("auth0|1")
+    await PasswordResetRepository().lock_key(session, key)
+
+    assert len(session.statements) == 1
+    sql, params = session.statements[0]
+    assert "pg_advisory_xact_lock" in sql
+    assert params == {"id": advisory_lock_id(key)}
+
+
+async def test_other_databases_take_no_lock():
+    from app.repositories.password_reset_repository import PasswordResetRepository
+
+    session = _RecordingSession("sqlite")
+    await PasswordResetRepository().lock_key(session, "ab" * 32)
+    assert session.statements == []
+
+
+def test_advisory_lock_id_fits_in_a_bigint_and_differs_between_accounts():
+    from app.repositories.password_reset_repository import advisory_lock_id
+    from app.services.password_change_service import attempts_key
+
+    ids = {advisory_lock_id(attempts_key(f"auth0|{n}")) for n in range(50)}
+    assert len(ids) == 50
+    assert all(-(2**63) <= i < 2**63 for i in ids)
+
+
+async def test_the_lock_is_taken_before_the_attempts_are_counted():
+    from app.services.password_change_service import PasswordChangeService
+
+    order: list[str] = []
+
+    class Repo:
+        async def lock_key(self, session, key):
+            order.append("lock")
+
+        async def purge_older_than(self, session, cutoff):
+            order.append("purge")
+
+        async def recent_requests(self, session, key, since):
+            order.append("count")
+            return 0, None
+
+        async def add(self, session, key, at):
+            order.append("add")
+
+    class Session:
+        async def commit(self):
+            order.append("commit")
+
+    service = PasswordChangeService(FakeVerifier(), FakeSetter(), "db", 3, 900, repository=Repo())
+    await service._register_attempt(Session(), "auth0|1")
+
+    assert order == ["lock", "purge", "count", "add", "commit"]
