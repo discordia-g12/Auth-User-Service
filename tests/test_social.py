@@ -676,5 +676,23 @@ class TestInternal:
     async def test_relations_need_both_params(self, client: AsyncClient):
         assert (await client.get("/internal/relations", params={"actor": ANA})).status_code == 422
 
+    async def test_account_for_the_case_file(self, client: AsyncClient):
+        res = await client.get(f"/internal/users/{quote(BETO, safe='')}/account")
+
+        assert res.status_code == 200
+        data = res.json()
+        assert data["user_id"] == BETO
+        assert data["username"] == "beto"
+        assert data["email"] == "beto@discordia.lol"
+        assert data["is_suspended"] is False
+        assert data["created_at"]
+
+    async def test_account_resolves_an_alias_and_reports_suspension(self, client: AsyncClient):
+        assert (await client.get(f"/internal/users/{quote(ANA_ALIAS, safe='')}/account")).json()["user_id"] == ANA
+        assert (await client.get(f"/internal/users/{quote(SUSPENDED, safe='')}/account")).json()["is_suspended"] is True
+
+    async def test_account_unknown_is_404(self, client: AsyncClient):
+        assert (await client.get("/internal/users/nadie/account")).status_code == 404
+
     async def test_internal_routes_are_not_under_the_public_prefix(self, client: AsyncClient):
         assert (await client.get("/api/v1/internal/relations", params={"actor": ANA, "other": BETO})).status_code == 404
