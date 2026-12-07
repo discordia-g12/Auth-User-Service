@@ -92,6 +92,7 @@ class PasswordChangeService:
         now = self._clock()
         window_start = now - self._window
 
+        await self._repository.lock_key(session, key)
         await self._repository.purge_older_than(session, window_start)
         count, oldest = await self._repository.recent_requests(session, key, window_start)
         if count >= self._max_attempts:
